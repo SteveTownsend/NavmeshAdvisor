@@ -24,8 +24,9 @@ public class Program
         Console.WriteLine("Analyze NAVM records for consistency and overlap");
 
         // Prepare a lookup for all Placed DOORs
-        var doorLookup = state.LoadOrder.PriorityOrder.PlacedObject().WinningOverrides().OfType<IDoorGetter>()
-            .ToDictionary(d => d.FormKey, d => d as IPlacedObjectGetter);
+        var doorLookup = state.LoadOrder.PriorityOrder.PlacedObject().WinningOverrides()
+            .Where(p => p.Base is IDoorGetter)
+            .ToDictionary(p => p.FormKey, p => p as IPlacedObjectGetter);
         Console.WriteLine($"Found {doorLookup.Count} unique doors");
 
         var navmeshRecords = 0;
