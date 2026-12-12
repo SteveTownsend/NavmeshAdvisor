@@ -1,0 +1,6 @@
+{
+  "AddGitPatcher": {
+    "Url": "https://github.com/SteveTownsend/NavmeshAdvisor",
+    "SelectedProject": "NavmeshAdvisor\\NavmeshAdvisor.csproj"
+  }
+}

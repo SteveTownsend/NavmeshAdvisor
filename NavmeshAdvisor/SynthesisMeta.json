@@ -1,0 +1,9 @@
+{
+  "Nickname": "NavmeshAdvisor",
+  "Visibility": "Hidden",
+  "OneLineDescription": "Navmesh introspection for problems and partitioning",
+  "LongDescription": "Checks NAVM records for consistency and overlap",
+  "PreferredAutoVersioning": "Default",
+  "RequiredMods": [],
+  "TargetedReleases": []
+}

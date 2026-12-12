@@ -1,0 +1,168 @@
+using DynamicData.Aggregation;
+using Microsoft.VisualBasic.FileIO;
+using Mutagen.Bethesda;
+using Mutagen.Bethesda.Fallout3;
+using Mutagen.Bethesda.Plugins;
+using Mutagen.Bethesda.Synthesis;
+using System.Diagnostics;
+using static Mutagen.Bethesda.Fallout3.Fallout3MajorRecord;
+
+namespace NavmeshAdvisor;
+
+public class Program
+{
+    public static async Task<int> Main(string[] args)
+    {
+        return await SynthesisPipeline.Instance
+            .AddPatch<IFallout3Mod, IFallout3ModGetter>(RunPatch)
+            .SetTypicalOpen(GameRelease.Fallout3, "NavmeshAdvisor.esp")
+            .Run(args);
+    }
+
+    public static void RunPatch(IPatcherState<IFallout3Mod, IFallout3ModGetter> state)
+    {
+        Console.WriteLine("Analyze NAVM records for consistency and overlap");
+
+        // Prepare a lookup for all Placed DOORs
+        var doorLookup = state.LoadOrder.PriorityOrder.PlacedObject().WinningOverrides().OfType<IDoorGetter>()
+            .ToDictionary(d => d.FormKey, d => d as IPlacedObjectGetter);
+        Console.WriteLine($"Found {doorLookup.Count} unique doors");
+
+        var navmeshRecords = 0;
+        var doorMismatch = 0;
+        var doorDuplicates = 0;
+        var doorAppearsTwice = 0;
+        var doorUnlinked = 0;
+        var doorNavmeshMismatch = 0;
+        var doorTriangleMismatch = 0;
+        var hiddenMismatch = 0;
+        var checkedDoors = new Dictionary<FormKey, ModKey>();
+        foreach (var navmesh in state.LoadOrder.PriorityOrder.NavigationMesh().WinningContextOverrides(state.LinkCache))
+        {
+            ++navmeshRecords;
+            var navmeshLink = state.LinkCache.Resolve<INavigationMeshGetter>(navmesh.Record.FormKey).ToLink();
+            var effectiveDoorLinks = navmesh.Record.DoorLinks;
+            var effectiveDoorSet = new HashSet<FormKey>();
+            var hidden = navmesh.Record.Fallout3MajorRecordFlags.HasFlag(Fallout3MajorRecordFlag.Deleted) ||
+                         navmesh.Record.Fallout3MajorRecordFlags.HasFlag(Fallout3MajorRecordFlag.InitiallyDisabled);
+            if (!hidden)
+            {
+                // Check for duplicate door links
+                if (effectiveDoorLinks is not null)
+                {
+                    foreach (var door in effectiveDoorLinks)
+                    {
+                        if (!effectiveDoorSet.Add(door.DoorReference.FormKey))
+                        {
+                            Console.WriteLine($"Duplicate door link {door} in {navmesh.ModKey}");
+                            ++doorDuplicates;
+                        }
+                        else if (checkedDoors.TryGetValue(door.DoorReference.FormKey, out var existingDoor))
+                        {
+                            Console.WriteLine($"Door link {door} in {navmesh.ModKey} already seen in {existingDoor}");
+                            ++doorAppearsTwice;
+                        }
+                        else
+                        {
+                            checkedDoors[door.DoorReference.FormKey] = navmesh.ModKey;
+                            // crosscheck the Navmesh triangle vs the Placed Object
+                            if (doorLookup.TryGetValue(door.DoorReference.FormKey, out var placedDoor))
+                            {
+                                var doorNavmesh = placedDoor.NavigationDoorLink;
+                                if (doorNavmesh is null)
+                                {
+                                    Console.WriteLine(
+                                        $"DOOR {door.DoorReference.FormKey} in {navmesh.ModKey} not NAVM-linked via {placedDoor.FormKey}");
+                                    ++doorUnlinked;
+                                }
+                                else if (doorNavmesh.Navmesh.FormKey != navmesh.Record.FormKey)
+                                {
+                                    Console.WriteLine(
+                                        $"DOOR {door.DoorReference.FormKey} in {navmesh.ModKey} links to {doorNavmesh.Navmesh.FormKey} via REFR {placedDoor.FormKey}");
+                                    ++doorNavmeshMismatch;
+                                }
+                                else if (doorNavmesh.TriangleIndex != door.Triangle)
+                                {
+                                    Console.WriteLine(
+                                        $"DOOR {door.DoorReference.FormKey} in {navmesh.ModKey} at {door.Triangle} uses triangle {doorNavmesh.TriangleIndex} in REFR {placedDoor.FormKey}");
+                                    ++doorTriangleMismatch;
+                                }
+                            }
+                            else
+                            {
+                                Console.WriteLine(
+                                    $"No Placed DOOR found for link {door.DoorReference.FormKey} in {navmesh.ModKey}");
+                                ++doorMismatch;
+                            }
+                        }
+                    }
+                }
+            }
+
+            foreach (var context in navmeshLink
+                         .ResolveAllContexts<IFallout3Mod, IFallout3ModGetter, INavigationMesh, INavigationMeshGetter>(
+                             state.LinkCache))
+            {
+                bool contextHidden = context.Record.Fallout3MajorRecordFlags.HasFlag(Fallout3MajorRecordFlag.Deleted) ||
+                                     context.Record.Fallout3MajorRecordFlags.HasFlag(Fallout3MajorRecordFlag
+                                         .InitiallyDisabled);
+                if (hidden != contextHidden)
+                {
+                    Console.WriteLine(
+                        $"Inconsistent deleted/initially-disabled status {navmesh.Record.FormKey}/{hidden} vs {context.ModKey}/{contextHidden}");
+                    ++hiddenMismatch;
+                }
+
+                // Do not compare data in hidden records
+                if (hidden || contextHidden)
+                {
+                    continue;
+                }
+
+                if (effectiveDoorLinks is null && context.Record.DoorLinks is not null)
+                {
+                    foreach (var door in context.Record.DoorLinks)
+                    {
+                        Console.WriteLine($"Door link {door} in {context.ModKey} missing from {navmesh.ModKey}");
+                    }
+                }
+                else if (effectiveDoorLinks is not null && context.Record.DoorLinks is null)
+                {
+                    foreach (var door in effectiveDoorLinks)
+                    {
+                        Console.WriteLine($"Door link {door} in {navmesh.ModKey} missing from {context.ModKey}");
+                    }
+                }
+                // both non-null, compare lists
+                else if (effectiveDoorLinks is not null && context.Record.DoorLinks is not null)
+                {
+                    var differentDoors = context.Record.DoorLinks.Select(d => d.DoorReference.FormKey).ToHashSet();
+                    differentDoors.SymmetricExceptWith(effectiveDoorSet);
+                    if (differentDoors.Count > 0)
+                    {
+                        foreach (var door in differentDoors)
+                        {
+                            if (effectiveDoorSet.Contains(door))
+                            {
+                                Console.WriteLine(
+                                    $"Door link {door} in {navmesh.ModKey} missing from {context.ModKey}");
+                            }
+                            else
+                            {
+                                Console.WriteLine(
+                                    $"Door link {door} in {context.ModKey} missing from {navmesh.ModKey}");
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        Console.WriteLine(
+            $"Total NAVM records {navmeshRecords}, mismatched DOORs {doorMismatch}, mismatched hidden status {hiddenMismatch}");
+        Console.WriteLine(
+            $"Appears twice {doorAppearsTwice}, duplicated in same NAVM {doorDuplicates}, unlinked DOORs {doorUnlinked}");
+        Console.WriteLine(
+            $"Navmesh links mismatched {doorNavmeshMismatch}, NAVM triangle mismatched {doorTriangleMismatch}");
+    }
+}
