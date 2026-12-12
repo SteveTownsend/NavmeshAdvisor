@@ -111,6 +111,11 @@ public class Program
                          .ResolveAllContexts<IFallout3Mod, IFallout3ModGetter, INavigationMesh, INavigationMeshGetter>(
                              state.LinkCache))
             {
+                // skip winning override, already checked above
+                if (context.ModKey.Equals(navmesh.ModKey))
+                {
+                    continue;
+                }
                 bool contextHidden = context.Record.Fallout3MajorRecordFlags.HasFlag(Fallout3MajorRecordFlag.Deleted) ||
                                      context.Record.Fallout3MajorRecordFlags.HasFlag(Fallout3MajorRecordFlag
                                          .InitiallyDisabled);
@@ -152,8 +157,15 @@ public class Program
                         {
                             if (effectiveDoorSet.Contains(door))
                             {
-                                Console.WriteLine(
-                                    $"Door link {door} in {navmesh.ModKey} missing from {context.ModKey}");
+                                if (door.ModKey.Equals(navmesh.ModKey))
+                                {
+                                    // door was added by current context, will not be in any earlier NAVM context
+                                }
+                                else
+                                {
+                                    Console.WriteLine(
+                                        $"Door link {door} in {navmesh.ModKey} missing from {context.ModKey}");
+                                }
                             }
                             else
                             {
