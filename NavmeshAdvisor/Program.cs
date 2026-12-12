@@ -157,7 +157,7 @@ public class Program
                         {
                             if (effectiveDoorSet.Contains(door))
                             {
-                                if (door.ModKey.Equals(navmesh.ModKey))
+                                if (door.ModKey.Equals(context.ModKey))
                                 {
                                     // door was added by current context, will not be in any earlier NAVM context
                                 }
