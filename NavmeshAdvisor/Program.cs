@@ -157,9 +157,9 @@ public class Program
                         {
                             if (effectiveDoorSet.Contains(door))
                             {
-                                if (door.ModKey.Equals(context.ModKey))
+                                if (door.ModKey.Equals(navmesh.ModKey))
                                 {
-                                    // door was added by current context, will not be in any earlier NAVM context
+                                    // DOOR was added by the winning context, will not be in any earlier NAVM context
                                 }
                                 else
                                 {
@@ -169,8 +169,15 @@ public class Program
                             }
                             else
                             {
-                                Console.WriteLine(
-                                    $"Door link {door} in {context.ModKey} missing from {navmesh.ModKey}");
+                                if (door.ModKey.Equals(context.ModKey))
+                                {
+                                    // DOOR was added by current context, will not be in any later NAVM context
+                                }
+                                else
+                                {
+                                    Console.WriteLine(
+                                        $"Door link {door} in {context.ModKey} missing from {navmesh.ModKey}");
+                                }
                             }
                         }
                     }
