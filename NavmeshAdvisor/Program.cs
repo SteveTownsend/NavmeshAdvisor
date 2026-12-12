@@ -30,7 +30,7 @@ public class Program
         {
             if (state.LinkCache.TryResolve<IDoorGetter>(placed.Base.FormKey, out var door))
             {
-                doorLookup[door.FormKey] = placed;
+                doorLookup[placed.FormKey] = placed;
             }
         }
         Console.WriteLine($"Found {doorLookup.Count} placed DOORs");
@@ -42,6 +42,7 @@ public class Program
         var doorUnlinked = 0;
         var doorNavmeshMismatch = 0;
         var doorTriangleMismatch = 0;
+        var doorUnplaced = 0;
         var hiddenMismatch = 0;
         var checkedDoors = new Dictionary<FormKey, ModKey>();
         foreach (var navmesh in state.LoadOrder.PriorityOrder.NavigationMesh().WinningContextOverrides(state.LinkCache))
@@ -61,12 +62,12 @@ public class Program
                     {
                         if (!effectiveDoorSet.Add(door.DoorReference.FormKey))
                         {
-                            Console.WriteLine($"Duplicate door link {door} in {navmesh.ModKey}");
+                            Console.WriteLine($"Duplicate door link {door.DoorReference.FormKey} in {navmesh.ModKey}");
                             ++doorDuplicates;
                         }
                         else if (checkedDoors.TryGetValue(door.DoorReference.FormKey, out var existingDoor))
                         {
-                            Console.WriteLine($"Door link {door} in {navmesh.ModKey} already seen in {existingDoor}");
+                            Console.WriteLine($"Door link {door.DoorReference.FormKey} in {navmesh.ModKey} already seen in {existingDoor}");
                             ++doorAppearsTwice;
                         }
                         else
@@ -99,7 +100,7 @@ public class Program
                             {
                                 Console.WriteLine(
                                     $"No Placed DOOR found for link {door.DoorReference.FormKey} in {navmesh.ModKey}");
-                                ++doorMismatch;
+                                ++doorUnplaced;
                             }
                         }
                     }
@@ -170,6 +171,6 @@ public class Program
         Console.WriteLine(
             $"Appears twice {doorAppearsTwice}, duplicated in same NAVM {doorDuplicates}, unlinked DOORs {doorUnlinked}");
         Console.WriteLine(
-            $"Navmesh links mismatched {doorNavmeshMismatch}, NAVM triangle mismatched {doorTriangleMismatch}");
+            $"Navmesh links mismatched {doorNavmeshMismatch}, NAVM triangle mismatched {doorTriangleMismatch}, unplaced DOORs {doorUnplaced}");
     }
 }
