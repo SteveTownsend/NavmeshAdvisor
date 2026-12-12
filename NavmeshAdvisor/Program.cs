@@ -1,4 +1,5 @@
 using DynamicData.Aggregation;
+using GameFinder.Common;
 using Microsoft.VisualBasic.FileIO;
 using Mutagen.Bethesda;
 using Mutagen.Bethesda.Fallout3;
@@ -24,10 +25,15 @@ public class Program
         Console.WriteLine("Analyze NAVM records for consistency and overlap");
 
         // Prepare a lookup for all Placed DOORs
-        var doorLookup = state.LoadOrder.PriorityOrder.PlacedObject().WinningOverrides()
-            .Where(p => p.Base is IDoorGetter)
-            .ToDictionary(p => p.FormKey, p => p as IPlacedObjectGetter);
-        Console.WriteLine($"Found {doorLookup.Count} unique doors");
+        IDictionary<FormKey, IPlacedObjectGetter> doorLookup = new Dictionary<FormKey, IPlacedObjectGetter>();
+        foreach (var placed in state.LoadOrder.PriorityOrder.PlacedObject().WinningOverrides())
+        {
+            if (state.LinkCache.TryResolve<IDoorGetter>(placed.Base.FormKey, out var door))
+            {
+                doorLookup[door.FormKey] = placed;
+            }
+        }
+        Console.WriteLine($"Found {doorLookup.Count} placed DOORs");
 
         var navmeshRecords = 0;
         var doorMismatch = 0;
@@ -124,14 +130,14 @@ public class Program
                 {
                     foreach (var door in context.Record.DoorLinks)
                     {
-                        Console.WriteLine($"Door link {door} in {context.ModKey} missing from {navmesh.ModKey}");
+                        Console.WriteLine($"Door link {door.DoorReference.FormKey} in {context.ModKey} missing from {navmesh.ModKey}");
                     }
                 }
                 else if (effectiveDoorLinks is not null && context.Record.DoorLinks is null)
                 {
                     foreach (var door in effectiveDoorLinks)
                     {
-                        Console.WriteLine($"Door link {door} in {navmesh.ModKey} missing from {context.ModKey}");
+                        Console.WriteLine($"Door link {door.DoorReference.FormKey} in {navmesh.ModKey} missing from {context.ModKey}");
                     }
                 }
                 // both non-null, compare lists
