@@ -30,7 +30,7 @@ class Patcher
 
         Console.WriteLine($"Found {doorLookup.Count} placed DOORs");
 
-        IList<ModKey> priorityMods = state.LoadOrder.PriorityOrder.Select(mod => mod.ModKey).ToList();
+        IList<ModKey> listedMods = state.LoadOrder.ListedOrder.Select(mod => mod.ModKey).ToList();
         var checkedDoors = new Dictionary<FormKey, ModKey>();
         IDictionary<FormKey, List<string>> navmeshOutput = new Dictionary<FormKey, List<string>>();
         IDictionary<FormKey, ModKey> navmeshHomes = new Dictionary<FormKey, ModKey>();
@@ -186,7 +186,7 @@ class Patcher
 
                             if (effectiveDoorSet.Contains(door))
                             {
-                                if (priorityMods.IndexOf(door.ModKey) > priorityMods.IndexOf(context.ModKey))
+                                if (listedMods.IndexOf(door.ModKey) > listedMods.IndexOf(context.ModKey))
                                 {
                                     // DOOR was added by a later context, will not be in any earlier NAVM context - assumes no DOOR Reference injection
                                 }
