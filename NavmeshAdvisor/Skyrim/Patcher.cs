@@ -33,6 +33,7 @@ class Patcher
         var doorTriangleMismatch = 0;
         var doorUnplaced = 0;
         var hiddenMismatch = 0;
+        IList<ModKey> priorityMods = state.LoadOrder.PriorityOrder.Select(mod => mod.ModKey).ToList();
         var checkedDoors = new Dictionary<FormKey, ModKey>();
         foreach (var navmesh in state.LoadOrder.PriorityOrder.NavigationMesh()
                      .WinningContextOverrides(state.LinkCache))
@@ -86,7 +87,7 @@ class Patcher
                                 else if (doorNavmesh.TeleportMarkerTriangle != door.TriangleBeforeDoor)
                                 {
                                     Console.WriteLine(
-                                        $"DOOR {door.Door.FormKey} in {navmesh.ModKey} at {door.TriangleBeforeDoor} uses triangle {doorNavmesh.TeleportMarkerTriangle} in REFR {placedDoor.FormKey}");
+                                        $"DOOR {door.Door.FormKey} in {navmesh.ModKey} at triangle {door.TriangleBeforeDoor} uses {doorNavmesh.TeleportMarkerTriangle} in REFR {placedDoor.FormKey}");
                                     ++doorTriangleMismatch;
                                 }
                             }
@@ -194,9 +195,9 @@ class Patcher
                         {
                             if (effectiveDoorSet.Contains(door))
                             {
-                                if (door.ModKey.Equals(navmesh.ModKey))
+                                if (priorityMods.IndexOf(door.ModKey) > priorityMods.IndexOf(context.ModKey))
                                 {
-                                    // DOOR was added by the winning context, will not be in any earlier NAVM context
+                                    // DOOR was added by a later context, will not be in any earlier NAVM context - assumes no DOOR Reference injection
                                 }
                                 else
                                 {
