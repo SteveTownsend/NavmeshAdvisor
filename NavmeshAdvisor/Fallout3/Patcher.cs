@@ -30,23 +30,14 @@ class Patcher
 
         Console.WriteLine($"Found {doorLookup.Count} placed DOORs");
 
-        var navmeshRecords = 0;
-        var doorMismatch = 0;
-        var doorDuplicates = 0;
-        var doorAppearsTwice = 0;
-        var doorUnlinked = 0;
-        var doorNavmeshMismatch = 0;
-        var doorTriangleMismatch = 0;
-        var doorUnplaced = 0;
-        var hiddenMismatch = 0;
         IList<ModKey> priorityMods = state.LoadOrder.PriorityOrder.Select(mod => mod.ModKey).ToList();
         var checkedDoors = new Dictionary<FormKey, ModKey>();
         IDictionary<FormKey, List<string>> navmeshOutput = new Dictionary<FormKey, List<string>>();
+        IDictionary<FormKey, ModKey> navmeshHomes = new Dictionary<FormKey, ModKey>();
         foreach (var navmesh in state.LoadOrder.PriorityOrder.NavigationMesh()
                      .WinningContextOverrides(state.LinkCache))
         {
             List<string> thisOutput = new List<string>();
-            ++navmeshRecords;
             var navmeshLink = state.LinkCache
                 .Resolve<INavigationMeshGetter>(navmesh.Record.FormKey).ToLink();
             var effectiveDoorLinks = navmesh.Record.DoorLinks;
@@ -64,13 +55,11 @@ class Patcher
                         {
                             thisOutput.Add(String.Format(
                                 $"Duplicate door link {door.DoorReference.FormKey} in {navmesh.ModKey}"));
-                            ++doorDuplicates;
                         }
                         else if (checkedDoors.TryGetValue(door.DoorReference.FormKey, out var existingDoor))
                         {
                             thisOutput.Add(String.Format(
                                 $"Door link {door.DoorReference.FormKey} in {navmesh.ModKey} already seen in {existingDoor}"));
-                            ++doorAppearsTwice;
                         }
                         else
                         {
@@ -83,26 +72,22 @@ class Patcher
                                 {
                                     thisOutput.Add(String.Format(
                                         $"DOOR {door.DoorReference.FormKey} in {navmesh.ModKey} not NAVM-linked via {placedDoor.FormKey}"));
-                                    ++doorUnlinked;
                                 }
                                 else if (doorNavmesh.Navmesh.FormKey != navmesh.Record.FormKey)
                                 {
                                     thisOutput.Add(String.Format(
                                         $"DOOR {door.DoorReference.FormKey} in {navmesh.ModKey} links to {doorNavmesh.Navmesh.FormKey} via REFR {placedDoor.FormKey}"));
-                                    ++doorNavmeshMismatch;
                                 }
                                 else if (doorNavmesh.TriangleIndex != door.Triangle)
                                 {
                                     thisOutput.Add(String.Format(
                                         $"DOOR {door.DoorReference.FormKey} in {navmesh.ModKey} at triangle {door.Triangle} uses {doorNavmesh.TriangleIndex} in REFR {placedDoor.FormKey}"));
-                                    ++doorTriangleMismatch;
                                 }
                             }
                             else
                             {
                                 thisOutput.Add(String.Format(
                                     $"No Placed DOOR found for link {door.DoorReference.FormKey} in {navmesh.ModKey}"));
-                                ++doorUnplaced;
                             }
                         }
                     }
@@ -156,7 +141,6 @@ class Patcher
                 {
                     thisOutput.Add(String.Format(
                         $"Inconsistent deleted/initially-disabled status {navmesh.Record.FormKey}/{hidden} vs {context.ModKey}/{contextHidden}"));
-                    ++hiddenMismatch;
                 }
 
                 // Do not compare data in hidden records
@@ -197,6 +181,9 @@ class Patcher
                     {
                         foreach (var door in differentDoors)
                         {
+                            thisOutput.Add(String.Format(
+                                $"Door link {door} defined in {door.ModKey} used in {navmesh.ModKey} checking {context.ModKey}"));
+
                             if (effectiveDoorSet.Contains(door))
                             {
                                 if (priorityMods.IndexOf(door.ModKey) > priorityMods.IndexOf(context.ModKey))
@@ -211,15 +198,8 @@ class Patcher
                             }
                             else
                             {
-                                if (door.ModKey.Equals(context.ModKey))
-                                {
-                                    // DOOR was added by current context, will not be in any later NAVM context
-                                }
-                                else
-                                {
-                                    thisOutput.Add(String.Format(
-                                        $"Door link {door} in {context.ModKey} missing from {navmesh.ModKey}"));
-                                }
+                                thisOutput.Add(String.Format(
+                                    $"Door link {door} in {context.ModKey} missing from {navmesh.ModKey}"));
                             }
                         }
                     }
@@ -228,11 +208,12 @@ class Patcher
             if (thisOutput.Count > 0)
             {
                 navmeshOutput[navmesh.Record.FormKey] = thisOutput;
+                navmeshHomes[navmesh.Record.FormKey] = navmesh.ModKey;
             }
         }
         foreach (var kvp in navmeshOutput)
         {
-            Console.WriteLine($"NAVM {kvp.Key} has {kvp.Value.Count} issues:");
+            Console.WriteLine($"NAVM {kvp.Key} last overridden by {navmeshHomes[kvp.Key]} has {kvp.Value.Count} issues:");
             foreach (var issue in kvp.Value)
             {
                 Console.WriteLine($"  {issue}");
