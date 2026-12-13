@@ -100,16 +100,19 @@ class Patcher
                     }
                 }
             }
+
             if (navmesh.Record.Data.EdgeLinks?.Count > 0)
             {
-                if (navmesh.Record.SkyrimMajorRecordFlags.HasFlag(SkyrimMajorRecord.SkyrimMajorRecordFlag.InitiallyDisabled))
+                if (navmesh.Record.SkyrimMajorRecordFlags.HasFlag(SkyrimMajorRecord.SkyrimMajorRecordFlag
+                        .InitiallyDisabled))
                 {
                     Console.WriteLine(
                         $"{navmesh.Record.FormKey} in {navmesh.ModKey} is initially-disabled but has {navmesh.Record.Data.EdgeLinks.Count} edge links");
                 }
-                else if (!navmesh.Record.SkyrimMajorRecordFlags.HasFlag(SkyrimMajorRecord.SkyrimMajorRecordFlag.Deleted))
+                else if (!navmesh.Record.SkyrimMajorRecordFlags.HasFlag(SkyrimMajorRecord.SkyrimMajorRecordFlag
+                             .Deleted))
                 {
-                        foreach (var edge in navmesh.Record.Data.EdgeLinks)
+                    foreach (var edge in navmesh.Record.Data.EdgeLinks)
                     {
                         var linkedNavmesh = edge.Mesh.TryResolve(state.LinkCache);
                         if (linkedNavmesh is null)
@@ -118,7 +121,8 @@ class Patcher
                                 $"{navmesh.Record.FormKey} in {navmesh.ModKey} to {edge.Mesh.FormKey} which does not exist");
                         }
                         else if (linkedNavmesh.MajorFlags.HasFlag(SkyrimMajorRecord.SkyrimMajorRecordFlag.Deleted) ||
-                                 linkedNavmesh.MajorFlags.HasFlag(SkyrimMajorRecord.SkyrimMajorRecordFlag.InitiallyDisabled))
+                                 linkedNavmesh.MajorFlags.HasFlag(SkyrimMajorRecord.SkyrimMajorRecordFlag
+                                     .InitiallyDisabled))
                         {
                             Console.WriteLine(
                                 $"{navmesh.Record.FormKey} in {navmesh.ModKey} has edge link to {edge.Mesh.FormKey} which is initially-disabled or deleted");
@@ -168,8 +172,15 @@ class Patcher
                 {
                     foreach (var door in effectiveDoorLinks)
                     {
-                        Console.WriteLine(
-                            $"Door link {door.Door.FormKey} in {navmesh.ModKey} missing from {context.ModKey}");
+                        if (door.Door.FormKey.ModKey.Equals(navmesh.ModKey))
+                        {
+                            // DOOR was added by the winning context, will not be in any earlier NAVM context
+                        }
+                        else
+                        {
+                            Console.WriteLine(
+                                $"Door link {door.Door.FormKey} in {navmesh.ModKey} missing from {context.ModKey}");
+                        }
                     }
                 }
                 // both non-null, compare lists

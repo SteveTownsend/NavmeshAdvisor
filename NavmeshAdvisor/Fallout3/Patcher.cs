@@ -172,8 +172,15 @@ class Patcher
                 {
                     foreach (var door in effectiveDoorLinks)
                     {
-                        Console.WriteLine(
-                            $"Door link {door.DoorReference.FormKey} in {navmesh.ModKey} missing from {context.ModKey}");
+                        if (door.DoorReference.FormKey.ModKey.Equals(navmesh.ModKey))
+                        {
+                            // DOOR was added by the winning context, will not be in any earlier NAVM context
+                        }
+                        else
+                        {
+                            Console.WriteLine(
+                                $"Door link {door.DoorReference.FormKey} in {navmesh.ModKey} missing from {context.ModKey}");
+                        }
                     }
                 }
                 // both non-null, compare lists
