@@ -100,16 +100,16 @@ class Patcher
                     }
                 }
             }
-            else if (navmesh.Record.Data.EdgeLinks?.Count > 0)
+            if (navmesh.Record.Data.EdgeLinks?.Count > 0)
             {
                 if (navmesh.Record.SkyrimMajorRecordFlags.HasFlag(SkyrimMajorRecord.SkyrimMajorRecordFlag.InitiallyDisabled))
                 {
                     Console.WriteLine(
                         $"{navmesh.Record.FormKey} in {navmesh.ModKey} is initially-disabled but has {navmesh.Record.Data.EdgeLinks.Count} edge links");
                 }
-                else
+                else if (!navmesh.Record.SkyrimMajorRecordFlags.HasFlag(SkyrimMajorRecord.SkyrimMajorRecordFlag.Deleted))
                 {
-                    foreach (var edge in navmesh.Record.Data.EdgeLinks)
+                        foreach (var edge in navmesh.Record.Data.EdgeLinks)
                     {
                         var linkedNavmesh = edge.Mesh.TryResolve(state.LinkCache);
                         if (linkedNavmesh is null)

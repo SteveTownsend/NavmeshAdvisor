@@ -103,16 +103,16 @@ class Patcher
                     }
                 }
             }
-            else if (navmesh.Record.EdgeLinks?.Count > 0)
+            if (navmesh.Record.EdgeLinks?.Count > 0)
             {
                 if (navmesh.Record.Fallout3MajorRecordFlags.HasFlag(Fallout3MajorRecordFlag.InitiallyDisabled))
                 {
                     Console.WriteLine(
                         $"{navmesh.Record.FormKey} in {navmesh.ModKey} is initially-disabled but has {navmesh.Record.EdgeLinks.Count} edge links");
                 }
-                else
+                else if (!navmesh.Record.Fallout3MajorRecordFlags.HasFlag(Fallout3MajorRecordFlag.Deleted))
                 {
-                    foreach (var edge in navmesh.Record.EdgeLinks)
+                        foreach (var edge in navmesh.Record.EdgeLinks)
                     {
                         var linkedNavmesh = edge.Mesh.TryResolve(state.LinkCache);
                         if (linkedNavmesh is null)
