@@ -181,9 +181,6 @@ class Patcher
                     {
                         foreach (var door in differentDoors)
                         {
-                            thisOutput.Add(String.Format(
-                                $"Door link {door} defined in {door.ModKey} used in {navmesh.ModKey} checking {context.ModKey}"));
-
                             if (effectiveDoorSet.Contains(door))
                             {
                                 if (listedMods.IndexOf(door.ModKey) > listedMods.IndexOf(context.ModKey))
