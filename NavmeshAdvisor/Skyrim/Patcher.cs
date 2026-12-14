@@ -51,7 +51,8 @@ class Patcher
                     {
                         if (!effectiveDoorSet.Add(door.Door.FormKey))
                         {
-                            thisOutput.Add(String.Format($"Duplicate door link {door.Door.FormKey} in {navmesh.ModKey}"));
+                            thisOutput.Add(
+                                String.Format($"Duplicate door link {door.Door.FormKey} in {navmesh.ModKey}"));
                         }
                         else if (checkedDoors.TryGetValue(door.Door.FormKey, out var existingDoor))
                         {
@@ -110,8 +111,9 @@ class Patcher
                             thisOutput.Add(String.Format(
                                 $"{navmesh.Record.FormKey} in {navmesh.ModKey} to {edge.Mesh.FormKey} which does not exist"));
                         }
-                        else if (linkedNavmesh.MajorFlags.HasFlag(SkyrimMajorRecord.SkyrimMajorRecordFlag.Deleted) ||
-                                 linkedNavmesh.MajorFlags.HasFlag(SkyrimMajorRecord.SkyrimMajorRecordFlag
+                        else if (linkedNavmesh.SkyrimMajorRecordFlags.HasFlag(SkyrimMajorRecord.SkyrimMajorRecordFlag
+                                     .Deleted) ||
+                                 linkedNavmesh.SkyrimMajorRecordFlags.HasFlag(SkyrimMajorRecord.SkyrimMajorRecordFlag
                                      .InitiallyDisabled))
                         {
                             thisOutput.Add(String.Format(
@@ -202,15 +204,18 @@ class Patcher
                     }
                 }
             }
+
             if (thisOutput.Count > 0)
             {
                 navmeshOutput[navmesh.Record.FormKey] = thisOutput;
                 navmeshHomes[navmesh.Record.FormKey] = navmesh.ModKey;
             }
         }
+
         foreach (var kvp in navmeshOutput)
         {
-            Console.WriteLine($"NAVM {kvp.Key} last overridden by {navmeshHomes[kvp.Key]} has {kvp.Value.Count} issues:");
+            Console.WriteLine(
+                $"NAVM {kvp.Key} last overridden by {navmeshHomes[kvp.Key]} has {kvp.Value.Count} issues:");
             foreach (var issue in kvp.Value)
             {
                 Console.WriteLine($"  {issue}");
