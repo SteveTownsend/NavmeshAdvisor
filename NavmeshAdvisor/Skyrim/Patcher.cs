@@ -26,14 +26,14 @@ class Patcher
 
         Console.WriteLine($"Found {doorLookup.Count} placed DOORs");
 
-        IList<ModKey> listedMods = state.LoadOrder.ListedOrder.Select(mod => mod.ModKey).ToList();
+        IList<ModKey> listedMods = [.. state.LoadOrder.ListedOrder.Select(mod => mod.ModKey)];
         var checkedDoors = new Dictionary<FormKey, ModKey>();
         IDictionary<FormKey, List<string>> navmeshOutput = new Dictionary<FormKey, List<string>>();
         IDictionary<FormKey, ModKey> navmeshHomes = new Dictionary<FormKey, ModKey>();
         foreach (var navmesh in state.LoadOrder.PriorityOrder.NavigationMesh()
                      .WinningContextOverrides(state.LinkCache))
         {
-            List<string> thisOutput = new List<string>();
+            List<string> thisOutput = new();
             var navmeshLink = state.LinkCache
                 .Resolve<Mutagen.Bethesda.Skyrim.INavigationMeshGetter>(navmesh.Record.FormKey).ToLink();
             var effectiveDoorLinks = navmesh.Record.Data?.DoorTriangles;
