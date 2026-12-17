@@ -71,6 +71,10 @@ class Patcher
                      .WinningContextOverrides(state.LinkCache))
         {
             // record location of the winning Navmesh to assist in patch merge partitioning
+            if (!_navmLocationsByMod.ContainsKey(navmesh.ModKey))
+            {
+                _navmLocationsByMod[navmesh.ModKey] = new();
+            }
             var myLocations = _navmLocationsByMod[navmesh.ModKey];
             if (navmesh.Record.Data.Cell.TryResolve(state.LinkCache, out var cellContext))
             {
