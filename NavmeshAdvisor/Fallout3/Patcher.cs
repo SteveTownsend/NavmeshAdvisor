@@ -1,24 +1,36 @@
 using DynamicData;
 using DynamicData.Kernel;
+using Mutagen.Bethesda;
 using Mutagen.Bethesda.Fallout3;
 using Mutagen.Bethesda.Plugins;
 using Mutagen.Bethesda.Synthesis;
-using Mutagen.Bethesda;
+using Noggog;
 using static Mutagen.Bethesda.Fallout3.Fallout3MajorRecord;
 
 namespace NavmeshAdvisor.Fallout3;
 
 class Patcher
 {
+    private struct NavmLocations
+    {
+        public NavmLocations()
+        {
+            hasIndoorCell = false;
+            worldspaces = [];
+        }
+
+        public bool hasIndoorCell;
+        public HashSet<IWorldspaceGetter> worldspaces;
+    }
+
+    private static Dictionary<ModKey, NavmLocations> _navmLocationsByMod = [];
+
     internal static void RunPatch(IPatcherState<IFallout3Mod, IFallout3ModGetter> state)
     {
-        //RunPatch<IFallout3Mod, IFallout3ModGetter, Mutagen.Bethesda.Patcher.INavigationMeshGetter,
-        //    Mutagen.Bethesda.Patcher.IPlacedObjectGetter, Mutagen.Bethesda.Patcher.IDoorGetter>(state);
         Console.WriteLine("Analyze NAVM records for consistency and overlap");
 
         // Prepare a lookup for all Placed DOORs
-        IDictionary<FormKey, IPlacedObjectGetter> doorLookup =
-            new Dictionary<FormKey, IPlacedObjectGetter>();
+        Dictionary<FormKey, IPlacedObjectGetter> doorLookup = [];
         foreach (var placed in state.LoadOrder.PriorityOrder.PlacedObject().WinningOverrides())
         {
             if (state.LinkCache.TryResolve<IDoorGetter>(placed.Base.FormKey,
@@ -30,14 +42,49 @@ class Patcher
 
         Console.WriteLine($"Found {doorLookup.Count} placed DOORs");
 
+        // Prepare a lookup for CELLs in WRLDs
+        Dictionary<FormKey, IWorldspaceGetter> cellLookup = [];
+        foreach (var world in state.LoadOrder.PriorityOrder.Worldspace().WinningOverrides())
+        {
+            foreach (var subCell in world.SubCells)
+            {
+                foreach (var cellBlock in subCell.Items)
+                {
+                    foreach (var cell in cellBlock.Items)
+                    {
+                        if (!cellLookup.TryAdd(cell.FormKey, world))
+                        {
+                            Console.WriteLine($"CELL {cell.FormKey} is in multiple worldspaces");
+                        }
+                    }
+                }
+            }
+        }
+
+        Console.WriteLine($"Found {cellLookup.Count} CELLs");
+
         IList<ModKey> listedMods = [.. state.LoadOrder.ListedOrder.Select(mod => mod.ModKey)];
         var checkedDoors = new Dictionary<FormKey, ModKey>();
-        IDictionary<FormKey, List<string>> navmeshOutput = new Dictionary<FormKey, List<string>>();
-        IDictionary<FormKey, ModKey> navmeshHomes = new Dictionary<FormKey, ModKey>();
+        Dictionary<FormKey, List<string>> navmeshOutput = [];
+        Dictionary<FormKey, ModKey> navmeshHomes = [];
         foreach (var navmesh in state.LoadOrder.PriorityOrder.NavigationMesh()
                      .WinningContextOverrides(state.LinkCache))
         {
-            List<string> thisOutput = new();
+            // record location of the winning Navmesh to assist in patch merge partitioning
+            var myLocations = _navmLocationsByMod[navmesh.ModKey];
+            if (navmesh.Record.Data.Cell.TryResolve(state.LinkCache, out var cellContext))
+            {
+                if (cellContext.Flags.HasFlag(Cell.Flag.IsInteriorCell))
+                {
+                    myLocations.hasIndoorCell = true;
+                }
+                else if (cellLookup.TryGetValue(cellContext.FormKey, out var worldspace))
+                {
+                    myLocations.worldspaces.Add(worldspace);
+                }
+            }
+
+            List<string> thisOutput = [];
             var navmeshLink = state.LinkCache
                 .Resolve<INavigationMeshGetter>(navmesh.Record.FormKey).ToLink();
             var effectiveDoorLinks = navmesh.Record.DoorLinks;
@@ -202,18 +249,35 @@ class Patcher
                     }
                 }
             }
+
             if (thisOutput.Count > 0)
             {
                 navmeshOutput[navmesh.Record.FormKey] = thisOutput;
                 navmeshHomes[navmesh.Record.FormKey] = navmesh.ModKey;
             }
         }
+
         foreach (var kvp in navmeshOutput)
         {
-            Console.WriteLine($"NAVM {kvp.Key} last overridden by {navmeshHomes[kvp.Key]} has {kvp.Value.Count} issues:");
+            Console.WriteLine(
+                $"NAVM {kvp.Key} last overridden by {navmeshHomes[kvp.Key]} has {kvp.Value.Count} issues:");
             foreach (var issue in kvp.Value)
             {
                 Console.WriteLine($"  {issue}");
+            }
+        }
+
+        foreach (var locations in _navmLocationsByMod)
+        {
+            if (locations.Value.hasIndoorCell)
+            {
+                Console.WriteLine($"Mod {locations.Key} has NAVM records in indoor cells");
+            }
+
+            foreach (var worldspace in locations.Value.worldspaces)
+            {
+                Console.WriteLine(
+                    $"Mod {locations.Key} has NAVM records in worldspace: {worldspace.FormKey}/{worldspace.Name}");
             }
         }
     }

@@ -14,8 +14,7 @@ class Patcher
         Console.WriteLine("Analyze NAVM records for consistency and overlap");
 
         // Prepare a lookup for all Placed DOORs
-        IDictionary<FormKey, Mutagen.Bethesda.Skyrim.IPlacedObjectGetter> doorLookup =
-            new Dictionary<FormKey, Mutagen.Bethesda.Skyrim.IPlacedObjectGetter>();
+        Dictionary<FormKey, Mutagen.Bethesda.Skyrim.IPlacedObjectGetter> doorLookup = [];
         foreach (var placed in state.LoadOrder.PriorityOrder.PlacedObject().WinningOverrides())
         {
             if (state.LinkCache.TryResolve<Mutagen.Bethesda.Skyrim.IDoorGetter>(placed.Base.FormKey, out var door))
@@ -28,12 +27,12 @@ class Patcher
 
         IList<ModKey> listedMods = [.. state.LoadOrder.ListedOrder.Select(mod => mod.ModKey)];
         var checkedDoors = new Dictionary<FormKey, ModKey>();
-        IDictionary<FormKey, List<string>> navmeshOutput = new Dictionary<FormKey, List<string>>();
-        IDictionary<FormKey, ModKey> navmeshHomes = new Dictionary<FormKey, ModKey>();
+        Dictionary<FormKey, List<string>> navmeshOutput = [];
+        Dictionary<FormKey, ModKey> navmeshHomes = [];
         foreach (var navmesh in state.LoadOrder.PriorityOrder.NavigationMesh()
                      .WinningContextOverrides(state.LinkCache))
         {
-            List<string> thisOutput = new();
+            List<string> thisOutput = [];
             var navmeshLink = state.LinkCache
                 .Resolve<Mutagen.Bethesda.Skyrim.INavigationMeshGetter>(navmesh.Record.FormKey).ToLink();
             var effectiveDoorLinks = navmesh.Record.Data?.DoorTriangles;
