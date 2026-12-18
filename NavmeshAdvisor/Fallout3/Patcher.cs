@@ -281,7 +281,7 @@ class Patcher
             foreach (var worldspace in locations.Value.worldspaces)
             {
                 Console.WriteLine(
-                    $"Mod {locations.Key} has NAVM records in worldspace: {worldspace.FormKey}/{worldspace.Name}");
+                    $"Mod {locations.Key} has NAVM records in worldspace: {worldspace.FormKey}/{worldspace.EditorID}");
             }
         }
     }

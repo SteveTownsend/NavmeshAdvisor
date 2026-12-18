@@ -9,6 +9,19 @@ namespace NavmeshAdvisor.Skyrim;
 
 class Patcher
 {
+    private struct NavmLocations
+    {
+        public NavmLocations()
+        {
+            hasIndoorCell = false;
+            worldspaces = [];
+        }
+
+        public bool hasIndoorCell;
+        public HashSet<IWorldspaceGetter> worldspaces;
+    }
+
+    private static Dictionary<ModKey, NavmLocations> _navmLocationsByMod = [];
     public static void RunPatch(IPatcherState<ISkyrimMod, ISkyrimModGetter> state)
     {
         Console.WriteLine("Analyze NAVM records for consistency and overlap");
@@ -25,6 +38,27 @@ class Patcher
 
         Console.WriteLine($"Found {doorLookup.Count} placed DOORs");
 
+        // Prepare a lookup for CELLs in WRLDs
+        Dictionary<FormKey, IWorldspaceGetter> cellLookup = [];
+        foreach (var world in state.LoadOrder.PriorityOrder.Worldspace().WinningOverrides())
+        {
+            foreach (var subCell in world.SubCells)
+            {
+                foreach (var cellBlock in subCell.Items)
+                {
+                    foreach (var cell in cellBlock.Items)
+                    {
+                        if (!cellLookup.TryAdd(cell.FormKey, world))
+                        {
+                            Console.WriteLine($"CELL {cell.FormKey} is in multiple worldspaces");
+                        }
+                    }
+                }
+            }
+        }
+
+        Console.WriteLine($"Found {cellLookup.Count} CELLs");
+
         IList<ModKey> listedMods = [.. state.LoadOrder.ListedOrder.Select(mod => mod.ModKey)];
         var checkedDoors = new Dictionary<FormKey, ModKey>();
         Dictionary<FormKey, List<string>> navmeshOutput = [];
@@ -32,6 +66,30 @@ class Patcher
         foreach (var navmesh in state.LoadOrder.PriorityOrder.NavigationMesh()
                      .WinningContextOverrides(state.LinkCache))
         {
+            // record location of the winning Navmesh to assist in patch merge partitioning
+            if (!_navmLocationsByMod.ContainsKey(navmesh.ModKey))
+            {
+                _navmLocationsByMod[navmesh.ModKey] = new();
+            }
+            var myLocations = _navmLocationsByMod[navmesh.ModKey];
+            var cellLink = (navmesh.Record.Data.Parent as CellNavmeshParent)?.Parent;
+            var worldLink = (navmesh.Record.Data.Parent as WorldspaceNavmeshParent)?.Parent;
+            if (cellLink is not null)
+            {
+                myLocations.hasIndoorCell = true;
+            }
+            else if (worldLink is not null)
+            {
+                if (cellLookup.TryGetValue(cellLink.FormKey, out var worldspace))
+                {
+                    myLocations.worldspaces.Add(worldspace);
+                }
+            }
+            else
+            {
+                Console.WriteLine($"NAVM {navmesh.Record.FormKey} has no valid parent");                
+            }
+
             List<string> thisOutput = [];
             var navmeshLink = state.LinkCache
                 .Resolve<Mutagen.Bethesda.Skyrim.INavigationMeshGetter>(navmesh.Record.FormKey).ToLink();
@@ -218,6 +276,20 @@ class Patcher
             foreach (var issue in kvp.Value)
             {
                 Console.WriteLine($"  {issue}");
+            }
+        }
+
+        foreach (var locations in _navmLocationsByMod)
+        {
+            if (locations.Value.hasIndoorCell)
+            {
+                Console.WriteLine($"Mod {locations.Key} has NAVM records in indoor cells");
+            }
+
+            foreach (var worldspace in locations.Value.worldspaces)
+            {
+                Console.WriteLine(
+                    $"Mod {locations.Key} has NAVM records in worldspace: {worldspace.FormKey}/{worldspace.EditorID}");
             }
         }
     }
