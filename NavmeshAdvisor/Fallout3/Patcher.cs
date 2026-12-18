@@ -20,7 +20,7 @@ class Patcher
         }
 
         public bool hasIndoorCell;
-        public HashSet<IWorldspaceGetter> worldspaces;
+        public Dictionary<FormKey, string> worldspaces;
     }
 
     private static Dictionary<ModKey, NavmLocations> _navmLocationsByMod = [];
@@ -84,7 +84,7 @@ class Patcher
                 }
                 else if (cellLookup.TryGetValue(cellContext.FormKey, out var worldspace))
                 {
-                    myLocations.worldspaces.Add(worldspace);
+                    myLocations.worldspaces.Add(worldspace.FormKey, worldspace.EditorID);
                 }
             }
 
@@ -281,7 +281,7 @@ class Patcher
             foreach (var worldspace in locations.Value.worldspaces)
             {
                 Console.WriteLine(
-                    $"Mod {locations.Key} has NAVM records in worldspace: {worldspace.FormKey}/{worldspace.EditorID}");
+                    $"Mod {locations.Key} has NAVM records in worldspace: {worldspace.Key}/{worldspace.Value}");
             }
         }
     }
