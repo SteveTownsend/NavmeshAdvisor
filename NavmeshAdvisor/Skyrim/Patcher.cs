@@ -82,7 +82,7 @@ class Patcher
             {
                 if (cellLookup.TryGetValue(cellLink.FormKey, out var worldspace))
                 {
-                    myLocations.worldspaces.Add(worldspace.FormKey, worldspace.EditorID);
+                    myLocations.worldspaces.TryAdd(worldspace.FormKey, worldspace.EditorID);
                 }
             }
             else

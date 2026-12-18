@@ -84,7 +84,7 @@ class Patcher
                 }
                 else if (cellLookup.TryGetValue(cellContext.FormKey, out var worldspace))
                 {
-                    myLocations.worldspaces.Add(worldspace.FormKey, worldspace.EditorID);
+                    myLocations.worldspaces.TryAdd(worldspace.FormKey, worldspace.EditorID);
                 }
             }
 
