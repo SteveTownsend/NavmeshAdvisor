@@ -1,7 +1,5 @@
-using DynamicData;
 using Mutagen.Bethesda;
 using Mutagen.Bethesda.Plugins;
-using Mutagen.Bethesda.Plugins.Cache;
 using Mutagen.Bethesda.Skyrim;
 using Mutagen.Bethesda.Synthesis;
 
@@ -80,7 +78,8 @@ class Patcher
             }
             else if (worldLink is not null)
             {
-                if (cellLookup.TryGetValue(cellLink.FormKey, out var worldspace))
+                if (state.LinkCache.TryResolve<IWorldspaceGetter>(worldLink.FormKey,
+                        out var worldspace))
                 {
                     myLocations.worldspaces.TryAdd(worldspace.FormKey, worldspace.EditorID);
                 }

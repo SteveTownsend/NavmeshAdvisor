@@ -1,10 +1,7 @@
-using DynamicData;
-using DynamicData.Kernel;
 using Mutagen.Bethesda;
 using Mutagen.Bethesda.Fallout3;
 using Mutagen.Bethesda.Plugins;
 using Mutagen.Bethesda.Synthesis;
-using Noggog;
 using static Mutagen.Bethesda.Fallout3.Fallout3MajorRecord;
 
 namespace NavmeshAdvisor.Fallout3;
