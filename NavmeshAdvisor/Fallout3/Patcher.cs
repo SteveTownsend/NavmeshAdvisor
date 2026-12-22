@@ -65,6 +65,13 @@ class Patcher
         Console.WriteLine($"Found {cellLookup.Count} CELLs");
 
         IList<ModKey> listedMods = [.. state.LoadOrder.ListedOrder.Select(mod => mod.ModKey)];
+        // enumerate all NAVI contexts
+        HashSet<ModKey> naviMods =
+        [
+            .. state.LoadOrder.PriorityOrder.NavigationMeshInfoMap().WinningContextOverrides()
+                .Select(context => context.ModKey)
+        ];
+
         var checkedDoors = new Dictionary<FormKey, ModKey>();
         Dictionary<FormKey, List<string>> navmeshOutput = [];
         Dictionary<FormKey, ModKey> navmeshHomes = [];
@@ -76,13 +83,11 @@ class Patcher
             {
                 _navmByMod[navmesh.ModKey] = new();
                 // check that this plugin has a NAVI record
-                if (state.LinkCache.TryResolve<INavigationMeshInfoMapGetter>(NAVIRecord, out var navi))
-                {
-                    _navmByMod.TryGetValue(navmesh.ModKey, out var modInfo);
-                    modInfo.hasNAVI = true;
-                    _navmByMod[navmesh.ModKey] = modInfo;
-                }   
+                _navmByMod.TryGetValue(navmesh.ModKey, out var modInfo);
+                modInfo.hasNAVI = naviMods.Contains(navmesh.ModKey);
+                _navmByMod[navmesh.ModKey] = modInfo;
             }
+
             var myLocations = _navmByMod[navmesh.ModKey];
             if (navmesh.Record.Data.Cell.TryResolve(state.LinkCache, out var cellContext))
             {

@@ -23,6 +23,7 @@ class Patcher
 
     private static readonly FormKey NAVIRecord = new FormKey("Skyrim.esm", 0x12FB4);
     private static Dictionary<ModKey, NavmModInfo> _navmByMod = [];
+
     public static void RunPatch(IPatcherState<ISkyrimMod, ISkyrimModGetter> state)
     {
         Console.WriteLine("Analyze NAVM records for consistency and overlap");
@@ -61,6 +62,13 @@ class Patcher
         Console.WriteLine($"Found {cellLookup.Count} CELLs");
 
         IList<ModKey> listedMods = [.. state.LoadOrder.ListedOrder.Select(mod => mod.ModKey)];
+        // enumerate all NAVI contexts
+        HashSet<ModKey> naviMods =
+        [
+            .. state.LoadOrder.PriorityOrder.NavigationMeshInfoMap().WinningContextOverrides()
+                .Select(context => context.ModKey)
+        ];
+
         var checkedDoors = new Dictionary<FormKey, ModKey>();
         Dictionary<FormKey, List<string>> navmeshOutput = [];
         Dictionary<FormKey, ModKey> navmeshHomes = [];
@@ -72,13 +80,11 @@ class Patcher
             {
                 _navmByMod[navmesh.ModKey] = new();
                 // check that this plugin has a NAVI record
-                if (state.LinkCache.TryResolve<INavigationMeshInfoMapGetter>(NAVIRecord, out var navi))
-                {
-                    _navmByMod.TryGetValue(navmesh.ModKey, out var modInfo);
-                    modInfo.hasNAVI = true;
-                    _navmByMod[navmesh.ModKey] = modInfo;
-                }
+                _navmByMod.TryGetValue(navmesh.ModKey, out var modInfo);
+                modInfo.hasNAVI = naviMods.Contains(navmesh.ModKey);
+                _navmByMod[navmesh.ModKey] = modInfo;
             }
+
             var myLocations = _navmByMod[navmesh.ModKey];
             var cellLink = (navmesh.Record.Data.Parent as CellNavmeshParent)?.Parent;
             var worldLink = (navmesh.Record.Data.Parent as WorldspaceNavmeshParent)?.Parent;
@@ -96,7 +102,7 @@ class Patcher
             }
             else
             {
-                Console.WriteLine($"NAVM {navmesh.Record.FormKey} has no valid parent");                
+                Console.WriteLine($"NAVM {navmesh.Record.FormKey} has no valid parent");
             }
 
             List<string> thisOutput = [];
