@@ -22,8 +22,6 @@ class Patcher
         public Dictionary<FormKey, string> worldspaces;
     }
 
-    private static readonly FormKey NAVIRecord = new FormKey("FalloutNV.esm", 0x14B92);
-
     private static Dictionary<ModKey, NavmModInfo> _navmByMod = [];
 
     internal static void RunPatch(IPatcherState<IFallout3Mod, IFallout3ModGetter> state)
@@ -65,12 +63,10 @@ class Patcher
         Console.WriteLine($"Found {cellLookup.Count} CELLs");
 
         IList<ModKey> listedMods = [.. state.LoadOrder.ListedOrder.Select(mod => mod.ModKey)];
-        // enumerate all NAVI contexts
-        HashSet<ModKey> naviMods =
-        [
-            .. state.LoadOrder.PriorityOrder.NavigationMeshInfoMap().WinningContextOverrides()
-                .Select(context => context.ModKey)
-        ];
+        // Collate all mods with a NAVI record
+        HashSet<ModKey> naviMods = [.. state.LoadOrder.ListedOrder
+            .Where(mod => mod.Mod is not null && mod.Mod.NavigationMeshInfoMaps.Count > 0)
+            .Select(mod => mod.ModKey)];
 
         var checkedDoors = new Dictionary<FormKey, ModKey>();
         Dictionary<FormKey, List<string>> navmeshOutput = [];
@@ -290,10 +286,12 @@ class Patcher
             {
                 Console.WriteLine($"Mod {locations.Key} has NAVM records in indoor cells");
             }
+
             if (!locations.Value.hasNAVI)
             {
                 Console.WriteLine($"Mod {locations.Key} has NAVM records but no NAVI - resave in Creation Kit");
             }
+
             foreach (var worldspace in locations.Value.worldspaces)
             {
                 Console.WriteLine(

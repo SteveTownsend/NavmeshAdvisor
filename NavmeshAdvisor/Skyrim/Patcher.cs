@@ -21,7 +21,6 @@ class Patcher
         public Dictionary<FormKey, string> worldspaces;
     }
 
-    private static readonly FormKey NAVIRecord = new FormKey("Skyrim.esm", 0x12FB4);
     private static Dictionary<ModKey, NavmModInfo> _navmByMod = [];
 
     public static void RunPatch(IPatcherState<ISkyrimMod, ISkyrimModGetter> state)
@@ -62,12 +61,10 @@ class Patcher
         Console.WriteLine($"Found {cellLookup.Count} CELLs");
 
         IList<ModKey> listedMods = [.. state.LoadOrder.ListedOrder.Select(mod => mod.ModKey)];
-        // enumerate all NAVI contexts
-        HashSet<ModKey> naviMods =
-        [
-            .. state.LoadOrder.PriorityOrder.NavigationMeshInfoMap().WinningContextOverrides()
-                .Select(context => context.ModKey)
-        ];
+        // Collate all mods with a NAVI record
+        HashSet<ModKey> naviMods = [.. state.LoadOrder.ListedOrder
+            .Where(mod => mod.Mod is not null && mod.Mod.NavigationMeshInfoMaps.Count > 0)
+            .Select(mod => mod.ModKey)];
 
         var checkedDoors = new Dictionary<FormKey, ModKey>();
         Dictionary<FormKey, List<string>> navmeshOutput = [];
