@@ -8,19 +8,23 @@ namespace NavmeshAdvisor.Fallout3;
 
 class Patcher
 {
-    private struct NavmLocations
+    private struct NavmModInfo
     {
-        public NavmLocations()
+        public NavmModInfo()
         {
             hasIndoorCell = false;
+            hasNAVI = false;
             worldspaces = [];
         }
 
         public bool hasIndoorCell;
+        public bool hasNAVI;
         public Dictionary<FormKey, string> worldspaces;
     }
 
-    private static Dictionary<ModKey, NavmLocations> _navmLocationsByMod = [];
+    private static readonly FormKey NAVIRecord = new FormKey("FalloutNV.esm", 0x14B92);
+
+    private static Dictionary<ModKey, NavmModInfo> _navmByMod = [];
 
     internal static void RunPatch(IPatcherState<IFallout3Mod, IFallout3ModGetter> state)
     {
@@ -68,11 +72,18 @@ class Patcher
                      .WinningContextOverrides(state.LinkCache))
         {
             // record location of the winning Navmesh to assist in patch merge partitioning
-            if (!_navmLocationsByMod.ContainsKey(navmesh.ModKey))
+            if (!_navmByMod.ContainsKey(navmesh.ModKey))
             {
-                _navmLocationsByMod[navmesh.ModKey] = new();
+                _navmByMod[navmesh.ModKey] = new();
+                // check that this plugin has a NAVI record
+                if (state.LinkCache.TryResolve<INavigationMeshInfoMapGetter>(NAVIRecord, out var navi))
+                {
+                    _navmByMod.TryGetValue(navmesh.ModKey, out var modInfo);
+                    modInfo.hasNAVI = true;
+                    _navmByMod[navmesh.ModKey] = modInfo;
+                }   
             }
-            var myLocations = _navmLocationsByMod[navmesh.ModKey];
+            var myLocations = _navmByMod[navmesh.ModKey];
             if (navmesh.Record.Data.Cell.TryResolve(state.LinkCache, out var cellContext))
             {
                 if (cellContext.Flags.HasFlag(Cell.Flag.IsInteriorCell))
@@ -268,13 +279,16 @@ class Patcher
             }
         }
 
-        foreach (var locations in _navmLocationsByMod)
+        foreach (var locations in _navmByMod)
         {
             if (locations.Value.hasIndoorCell)
             {
                 Console.WriteLine($"Mod {locations.Key} has NAVM records in indoor cells");
             }
-
+            if (!locations.Value.hasNAVI)
+            {
+                Console.WriteLine($"Mod {locations.Key} has NAVM records but no NAVI - resave in Creation Kit");
+            }
             foreach (var worldspace in locations.Value.worldspaces)
             {
                 Console.WriteLine(

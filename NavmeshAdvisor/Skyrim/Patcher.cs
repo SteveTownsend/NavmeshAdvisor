@@ -7,19 +7,22 @@ namespace NavmeshAdvisor.Skyrim;
 
 class Patcher
 {
-    private struct NavmLocations
+    private struct NavmModInfo
     {
-        public NavmLocations()
+        public NavmModInfo()
         {
             hasIndoorCell = false;
+            hasNAVI = false;
             worldspaces = [];
         }
 
         public bool hasIndoorCell;
+        public bool hasNAVI;
         public Dictionary<FormKey, string> worldspaces;
     }
 
-    private static Dictionary<ModKey, NavmLocations> _navmLocationsByMod = [];
+    private static readonly FormKey NAVIRecord = new FormKey("Skyrim.esm", 0x12FB4);
+    private static Dictionary<ModKey, NavmModInfo> _navmByMod = [];
     public static void RunPatch(IPatcherState<ISkyrimMod, ISkyrimModGetter> state)
     {
         Console.WriteLine("Analyze NAVM records for consistency and overlap");
@@ -65,11 +68,18 @@ class Patcher
                      .WinningContextOverrides(state.LinkCache))
         {
             // record location of the winning Navmesh to assist in patch merge partitioning
-            if (!_navmLocationsByMod.ContainsKey(navmesh.ModKey))
+            if (!_navmByMod.ContainsKey(navmesh.ModKey))
             {
-                _navmLocationsByMod[navmesh.ModKey] = new();
+                _navmByMod[navmesh.ModKey] = new();
+                // check that this plugin has a NAVI record
+                if (state.LinkCache.TryResolve<INavigationMeshInfoMapGetter>(NAVIRecord, out var navi))
+                {
+                    _navmByMod.TryGetValue(navmesh.ModKey, out var modInfo);
+                    modInfo.hasNAVI = true;
+                    _navmByMod[navmesh.ModKey] = modInfo;
+                }
             }
-            var myLocations = _navmLocationsByMod[navmesh.ModKey];
+            var myLocations = _navmByMod[navmesh.ModKey];
             var cellLink = (navmesh.Record.Data.Parent as CellNavmeshParent)?.Parent;
             var worldLink = (navmesh.Record.Data.Parent as WorldspaceNavmeshParent)?.Parent;
             if (cellLink is not null)
@@ -278,13 +288,16 @@ class Patcher
             }
         }
 
-        foreach (var locations in _navmLocationsByMod)
+        foreach (var locations in _navmByMod)
         {
             if (locations.Value.hasIndoorCell)
             {
                 Console.WriteLine($"Mod {locations.Key} has NAVM records in indoor cells");
             }
-
+            if (!locations.Value.hasNAVI)
+            {
+                Console.WriteLine($"Mod {locations.Key} has NAVM records but no NAVI - resave in Creation Kit");
+            }
             foreach (var worldspace in locations.Value.worldspaces)
             {
                 Console.WriteLine(
